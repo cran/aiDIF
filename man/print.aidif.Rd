@@ -2,12 +2,14 @@
 % Please edit documentation in R/class_functions.R
 \name{print.aidif}
 \alias{print.aidif}
-\title{S3 print method for class \code{"aidif"}.}
+\title{S3 print method for class \code{"aidif"}}
 \usage{
-\method{print}{aidif}(x, ...)
+\method{print}{aidif}(x, digits = 4, ...)
 }
 \arguments{
 \item{x}{An object of class \code{"aidif"}.}
+
+\item{digits}{Number of digits to display. Default \code{4}.}
 
 \item{...}{Further arguments (currently ignored).}
 }

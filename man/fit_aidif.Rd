@@ -8,30 +8,53 @@ fit_aidif(
   human_mle,
   ai_mle = NULL,
   alpha = 0.05,
-  scale_by = "pooled",
+  scale_by = c("pooled", "ref", "focal"),
+  design = c("independent", "paired"),
+  cross_cov = NULL,
+  metric = c("common", "linked"),
+  adjust = "none",
   tol = 1e-07,
   maxit = 100L
 )
 }
 \arguments{
-\item{human_mle}{A validated mle list for human-scored data.}
+\item{human_mle}{A validated mle list for the human scoring condition, or
+an \code{aidif_data} object from \code{\link{read_ai_scored}} (in which
+case \code{ai_mle} is taken from it and must not be supplied).}
 
-\item{ai_mle}{A validated mle list for AI-scored data, or \code{NULL}.}
+\item{ai_mle}{A validated mle list for the AI scoring condition, or
+\code{NULL} to fit the human condition only.}
 
-\item{alpha}{Significance level.  Default \code{0.05}.}
+\item{alpha}{Significance level. Default \code{0.05}.}
 
 \item{scale_by}{Denominator for standardising intercept differences:
 \code{"pooled"} (default), \code{"ref"}, or \code{"focal"}.}
 
-\item{tol}{IRLS convergence tolerance.  Default \code{1e-7}.}
+\item{design}{Passed to \code{\link{scoring_bias_test}}: either
+\code{"independent"} (default) or \code{"paired"}.}
 
-\item{maxit}{Maximum IRLS iterations.  Default \code{100}.}
+\item{cross_cov}{Cross-condition covariance list, required when
+\code{design = "paired"}. See \code{\link{scoring_bias_test}}.}
+
+\item{metric}{Passed to \code{\link{scoring_bias_test}}: \code{"common"}
+(default) or \code{"linked"}.}
+
+\item{adjust}{Multiplicity adjustment across items for the DASB tests.
+Any \code{\link[stats]{p.adjust}} method, or \code{"none"} (default).}
+
+\item{tol}{IRLS convergence tolerance. Default \code{1e-7}.}
+
+\item{maxit}{Maximum IRLS iterations. Default \code{100}.}
 }
 \value{
-An object of class \code{"aidif"}.
+An object of class \code{"aidif"}, a list with components
+  \code{human_fit} and \code{ai_fit} (objects of class \code{rdif}),
+  \code{dif_human} and \code{dif_ai} (Wald DIF tables),
+  \code{scoring_bias} (a \code{dasb} table), \code{ai_effect}
+  (classification table), \code{data}, and the settings used.
 }
 \description{
-The primary estimation function of \pkg{aiDIF}.  Runs the robust DIF
+The primary estimation function of \pkg{aiDIF}. Runs the robust DIF
 procedure under both human and AI scoring using the built-in IRLS engine
 (\code{\link{estimate_robust_scale}}), then tests for Differential AI
 Scoring Bias (DASB).
@@ -40,10 +63,12 @@ Scoring Bias (DASB).
 dat <- simulate_aidif_data(n_items = 6, seed = 1)
 mod <- fit_aidif(dat$human, dat$ai)
 print(mod)
-summary(mod)
+
+# Robustly centred DASB with Benjamini-Hochberg adjustment
+mod2 <- fit_aidif(dat$human, dat$ai, metric = "linked", adjust = "BH")
 
 }
 \seealso{
 \code{\link{estimate_robust_scale}},
-  \code{\link{scoring_bias_test}}, \code{\link{simulate_aidif_data}}
+  \code{\link{scoring_bias_test}}, \code{\link{as_aidif}}
 }

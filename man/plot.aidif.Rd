@@ -2,7 +2,7 @@
 % Please edit documentation in R/class_functions.R
 \name{plot.aidif}
 \alias{plot.aidif}
-\title{S3 plot method for class \code{"aidif"}.}
+\title{S3 plot method for class \code{"aidif"}}
 \usage{
 \method{plot}{aidif}(x, type = "dif_forest", ...)
 }
@@ -11,19 +11,18 @@
 
 \item{type}{Character. One of:
 \describe{
-  \item{\code{"dif_forest"}}{Forest plot of DIF estimates with 95\%
+  \item{\code{"dif_forest"}}{Forest plot of DIF estimates with
     confidence intervals for both scoring conditions (default).}
-  \item{\code{"dasb"}}{Bar chart of DASB estimates with error bars.}
+  \item{\code{"dasb"}}{Bar chart of DASB estimates.}
   \item{\code{"weights"}}{Dot plot of bi-square anchor weights.}
-  \item{\code{"rho"}}{Bi-square objective function for human scoring.}
+  \item{\code{"rho"}}{Bi-square objective for human scoring.}
 }}
 
-\item{...}{Additional graphical parameters passed to low-level plot
-functions.}
+\item{...}{Additional graphical parameters.}
 }
 \value{
 \code{x}, invisibly.
 }
 \description{
-Produces one of several diagnostic plots depending on \code{type}.
+S3 plot method for class \code{"aidif"}
 }

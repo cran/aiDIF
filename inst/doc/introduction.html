@@ -12,7 +12,7 @@
 
 
 
-<title>Introduction to aiDIF: Detecting Differential Item Functioning in AI-Scored Assessments</title>
+<title>Introduction to aiDIF</title>
 
 <script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
 // be compatible with the behavior of Pandoc < 2.8).
@@ -144,6 +144,28 @@ code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; }
 
 
 
+<style type="text/css">
+
+div.csl-bib-body { }
+div.csl-entry {
+clear: both;
+}
+.hanging div.csl-entry {
+margin-left:2em;
+text-indent:-2em;
+}
+div.csl-left-margin {
+min-width:2em;
+float:left;
+}
+div.csl-right-inline {
+margin-left:2em;
+padding-left:1em;
+}
+div.csl-indent {
+margin-left: 2em;
+}
+</style>
 
 <style type="text/css">body {
 background-color: #fff;
@@ -337,45 +359,64 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 
-<h1 class="title toc-ignore">Introduction to aiDIF: Detecting
-Differential Item Functioning in AI-Scored Assessments</h1>
+<h1 class="title toc-ignore">Introduction to aiDIF</h1>
 
 
 
-<div id="background" class="section level2">
-<h2>Background</h2>
-<p>When AI systems score essays, short-answer responses, or structured
-tasks, a critical fairness question arises: does the AI scoring engine
-shift item difficulties <strong>differently</strong> for different
-demographic groups?</p>
-<p>Classical DIF methods test whether an item performs differently
-across groups <em>within</em> a single scoring condition.
-<code>aiDIF</code> extends this to a paired design:</p>
-<ol style="list-style-type: decimal">
-<li><strong>Human-scoring DIF</strong> — robust M-estimation of
-item-level bias</li>
-<li><strong>AI-scoring DIF</strong> — the same analysis applied to
-AI-scored data</li>
-<li><strong>Differential AI Scoring Bias (DASB)</strong> — a new test
-for <em>group-dependent</em> parameter shifts from human to AI
-scoring</li>
-</ol>
-</div>
-<div id="the-example-dataset" class="section level2">
-<h2>The Example Dataset</h2>
-<p><code>make_aidif_eg()</code> returns a built-in example with item
-parameter MLEs for 6 items in two groups under both scoring conditions.
-The planted structure is:</p>
+<div id="overview" class="section level2">
+<h2>1. Overview</h2>
+<p>Classical differential item functioning (DIF) asks whether an item
+behaves differently across groups within a single scoring condition.
+When responses are scored by an AI system rather than by human raters, a
+second question appears: does moving from human to AI scoring change the
+group contrast?</p>
+<p>aiDIF separates three quantities, using the robust scaling framework
+of <span class="citation">Halpin (2024)</span>:</p>
 <ul>
-<li><strong>Item 1</strong>: DIF in human scoring (intercept +0.5 in
-focal group)</li>
-<li><strong>Item 3</strong>: DASB — AI scoring adds +0.4 to the focal
-group intercept only</li>
-<li><strong>Impact</strong>: 0.5 SD (focal group higher on the latent
-trait)</li>
-<li><strong>AI drift</strong>: +0.1 uniform calibration offset across
-all items</li>
+<li><span class="math inline">\(\mathrm{DIF}^H_i\)</span>, the group
+contrast for item <span class="math inline">\(i\)</span> under human
+scoring;</li>
+<li><span class="math inline">\(\mathrm{DIF}^A_i\)</span>, the same
+contrast under AI scoring;</li>
+<li><span class="math inline">\(\mathrm{DASB}_i = \mathrm{DIF}^A_i -
+\mathrm{DIF}^H_i\)</span>, the Differential AI Scoring Bias, which is
+the change in that contrast.</li>
 </ul>
+<p>An item can carry substantial DIF under both conditions and have a
+DASB of zero: the AI reproduced whatever the human raters were doing.
+Conversely, an item with no DIF under either condition in isolation can
+still show a nonzero DASB. The three quantities answer different
+questions.</p>
+</div>
+<div id="who-should-use-aidif" class="section level2">
+<h2>2. Who should use aiDIF</h2>
+<p>aiDIF is for psychometricians, assessment researchers, and
+quantitative analysts who already have item calibrations from both
+scoring conditions and want an integrated workflow for robust DIF
+estimation, cross-scoring comparison, diagnostics, and
+visualisation.</p>
+<p>It assumes comfort with IRT calibration output: slope and intercept
+estimates and their asymptotic covariance matrices. aiDIF operates
+<strong>after</strong> calibration. It never sees respondent-level item
+responses, which keeps it independent of any particular estimation
+package but means the quality of its input is your responsibility.</p>
+</div>
+<div id="the-example-data" class="section level2">
+<h2>3. The example data</h2>
+<p><code>make_aidif_eg()</code> returns item parameter estimates for six
+items in two groups under both scoring conditions, with a known
+structure:</p>
+<ul>
+<li><strong>Item 1</strong> carries DIF under human scoring (+0.5 in the
+focal group).</li>
+<li><strong>Item 3</strong> carries DASB: AI scoring adds +0.4 to the
+focal group only.</li>
+<li>Latent impact is 0.5 SD.</li>
+<li>A uniform +0.1 AI calibration offset affects all items in both
+groups.</li>
+</ul>
+<p>Item 1 is the interesting contrast. It has real DIF, but the AI
+reproduces it exactly, so its DASB should be near zero.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>eg <span class="ot">&lt;-</span> <span class="fu">make_aidif_eg</span>()</span>
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">str</span>(eg, <span class="at">max.level =</span> <span class="dv">2</span>)</span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="co">#&gt; List of 2</span></span>
@@ -388,179 +429,368 @@ all items</li>
 <span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a><span class="co">#&gt;   ..$ est      :List of 2</span></span>
 <span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a><span class="co">#&gt;   ..$ var.cov  :List of 2</span></span></code></pre></div>
 </div>
-<div id="fitting-the-model" class="section level2">
-<h2>Fitting the Model</h2>
-<p><code>fit_aidif()</code> runs the robust IRLS engine under each
-scoring condition and performs the DASB test.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>mod <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(</span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="at">human_mle =</span> eg<span class="sc">$</span>human,</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">ai_mle    =</span> eg<span class="sc">$</span>ai,</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">alpha     =</span> <span class="fl">0.05</span></span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>)</span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="fu">print</span>(mod)</span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt; AI-DIF Analysis</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt; ----------------------------------------</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt; Human scoring  — robust scale est: -0.5776  (SE: 0.0747)</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt;                — DIF items flagged: 3 / 6</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt; AI scoring     — robust scale est: -0.5921  (SE: 0.0748)</span></span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt;                — DIF items flagged: 3 / 6</span></span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; DASB test      — items with differential AI bias: 1 / 6</span></span></code></pre></div>
+<div id="calibration-and-identification" class="section level2">
+<h2>4. Calibration and identification</h2>
+<p>This section matters more than its length suggests.</p>
+<p>DASB is a difference of differences across four calibrations: two
+groups times two scoring conditions. If each of those calibrations
+carries its own arbitrary metric origin <span class="math inline">\(c_{gs}\)</span>, then the constants contribute</p>
+<p><span class="math display">\[(c_{FA} - c_{FH} - c_{RA} +
+c_{RH})\]</span></p>
+<p>to <strong>every</strong> item’s DASB. Raw DASB is therefore
+identified only up to an item-common additive offset, and that offset is
+perfectly confounded with a uniform DASB affecting all items
+equally.</p>
+<p>There are two ways to proceed.</p>
+<p><strong>Common metric.</strong> If linking was established upstream,
+so that the four calibrations are demonstrably on the same metric, the
+offset is zero and raw DASB is interpretable as it stands. This is the
+default.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>fit_common <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(eg<span class="sc">$</span>human, eg<span class="sc">$</span>ai, <span class="at">metric =</span> <span class="st">&quot;common&quot;</span>)</span></code></pre></div>
+<p><strong>Linked.</strong> Otherwise, estimate the offset from the
+data. aiDIF applies the same bi-square M-estimator it already uses for
+within-condition robust scaling to the DASB vector, and reports DASB
+relative to the estimated offset. This assumes most items have no
+scoring-condition-by-group effect — the same majority assumption that
+underlies robust DIF scaling generally.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>fit_linked <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(eg<span class="sc">$</span>human, eg<span class="sc">$</span>ai, <span class="at">metric =</span> <span class="st">&quot;linked&quot;</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="fu">attr</span>(fit_linked<span class="sc">$</span>scoring_bias, <span class="st">&quot;offset&quot;</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="co">#&gt; [1] -0.005274666</span></span></code></pre></div>
+<p>Do not skip this choice. Subtracting intercepts from separately
+normalised latent scales without a defensible linking strategy produces
+numbers that look fine and mean nothing.</p>
+</div>
+<div id="independent-and-paired-scoring-designs" class="section level2">
+<h2>5. Independent and paired scoring designs</h2>
+<p>The variance of DASB depends on how the two conditions were
+produced.</p>
+<p><strong>Independent</strong> (the default) sums the four marginal
+variances. It is correct when the human and AI calibrations come from
+disjoint respondent samples.</p>
+<p><strong>Paired</strong> — the same responses scored twice — requires
+the cross-condition covariance within each group. Groups remain
+independent of each other, since they consist of disjoint
+respondents:</p>
+<p><span class="math display">\[\mathrm{Var}(\mathrm{DASB}_i) =
+\sum_{g,s}\mathrm{Var}(d_{igs})
+  - 2\mathrm{Cov}(d_{iFH}, d_{iFA}) - 2\mathrm{Cov}(d_{iRH},
+d_{iRA}).\]</span></p>
+<p>That covariance is normally positive, so the independence variance is
+an <strong>upper bound</strong> for paired data. Using
+<code>design = &quot;independent&quot;</code> on paired data gives conservative
+p-values, not anti-conservative ones. If you do not have the
+cross-condition covariance, the default is the safe choice; say so in
+your write-up rather than pretending the design was independent.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="co"># With cross-condition covariance available:</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>fit_paired <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(eg<span class="sc">$</span>human, eg<span class="sc">$</span>ai,</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>                        <span class="at">design    =</span> <span class="st">&quot;paired&quot;</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>                        <span class="at">cross_cov =</span> my_cross_cov)</span></code></pre></div>
+</div>
+<div id="fitting" class="section level2">
+<h2>6. Fitting</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>mod <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(eg<span class="sc">$</span>human, eg<span class="sc">$</span>ai, <span class="at">metric =</span> <span class="st">&quot;linked&quot;</span>, <span class="at">adjust =</span> <span class="st">&quot;BH&quot;</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">print</span>(mod)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; AI-DIF Analysis</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; ----------------------------------------------</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; Human scoring  - robust scale est: -0.5776  (SE: 0.0747)</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt;                - DIF items flagged: 3 / 6</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; AI scoring     - robust scale est: -0.5921  (SE: 0.0748)</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt;                - DIF items flagged: 3 / 6</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; DASB test      - items with differential AI bias: 1 / 6 (BH-adjusted)</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;                - design: independent   metric: linked</span></span></code></pre></div>
+</div>
+<div id="conventional-dif-in-each-condition" class="section level2">
+<h2>7. Conventional DIF in each condition</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">round</span>(mod<span class="sc">$</span>dif_human, <span class="dv">4</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="co">#&gt;         delta     se       z  p_val</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="co">#&gt; item1  0.5693 0.0759  7.4995 0.0000</span></span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="co">#&gt; item2  0.0366 0.1060  0.3448 0.7303</span></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co">#&gt; item3  0.2302 0.0623  3.6953 0.0002</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt; item4  0.0163 0.0931  0.1756 0.8606</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt; item5  0.2700 0.0693  3.8947 0.0001</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt; item6 -0.1181 0.1232 -0.9584 0.3379</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="fu">round</span>(mod<span class="sc">$</span>dif_ai, <span class="dv">4</span>)</span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt;         delta     se       z  p_val</span></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt; item1  0.5756 0.0761  7.5596 0.0000</span></span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co">#&gt; item2  0.0466 0.1046  0.4458 0.6557</span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="co">#&gt; item3  0.5499 0.0619  8.8820 0.0000</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt; item4  0.0046 0.0926  0.0495 0.9605</span></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt; item5  0.3308 0.0695  4.7559 0.0000</span></span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt; item6 -0.1455 0.1240 -1.1737 0.2405</span></span></code></pre></div>
+</div>
+<div id="dasb-intervals-and-multiplicity" class="section level2">
+<h2>8. DASB, intervals, and multiplicity</h2>
+<p>Six items means six tests. <code>adjust</code> applies a multiplicity
+correction across the items in this analysis; the family is the item
+set, not the union of the human-DIF, AI-DIF, and DASB tests.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>mod<span class="sc">$</span>scoring_bias</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="co">#&gt; Differential AI Scoring Bias</span></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co">#&gt;   Design: independent   Metric: linked   Adjustment: BH</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="co">#&gt;   Estimated item-common metric offset: -0.0053</span></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="co">#&gt;   Note: independence variance. Conservative if the same responses</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt;         were scored under both conditions.</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt;   shift_g1 shift_g2    DASB     se   lower  upper       z  p_val  p_adj</span></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; 1     0.13     0.12 -0.0047 0.1243 -0.2484 0.2390 -0.0380 0.9697 0.9697</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt; 2     0.08     0.07 -0.0047 0.1243 -0.2484 0.2390 -0.0380 0.9697 0.9697</span></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt; 3     0.11     0.54  0.4353 0.1534  0.1346 0.7359  2.8378 0.0045 0.0273</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt; 4     0.12     0.09 -0.0247 0.1248 -0.2694 0.2200 -0.1981 0.8430 0.9697</span></span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt; 5     0.07     0.13  0.0653 0.1278 -0.1853 0.3158  0.5106 0.6096 0.9697</span></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt; 6     0.11     0.08 -0.0247 0.1248 -0.2694 0.2200 -0.1981 0.8430 0.9697</span></span></code></pre></div>
+<p>Item 3 carries the planted scoring-condition-by-group effect, so its
+DASB should depart from zero. Item 1 shows that conventional DIF can
+persist across scoring conditions without the AI having introduced any
+additional differential functioning.</p>
+</div>
+<div id="describing-the-pattern-of-change" class="section level2">
+<h2>9. Describing the pattern of change</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">ai_effect_summary</span>(mod)</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="co">#&gt;       human_delta     ai_delta human_flag ai_flag       status</span></span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="co">#&gt; item1  0.56933231  0.575603316       TRUE    TRUE   stable_dif</span></span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="co">#&gt; item2  0.03656025  0.046648397      FALSE   FALSE stable_clean</span></span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="co">#&gt; item3  0.23015316  0.549884606       TRUE    TRUE   stable_dif</span></span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="co">#&gt; item4  0.01634948  0.004582135      FALSE   FALSE stable_clean</span></span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt; item5  0.26998185  0.330766728       TRUE    TRUE   stable_dif</span></span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; item6 -0.11810882 -0.145530542      FALSE   FALSE stable_clean</span></span></code></pre></div>
+<p>These labels are descriptive. They compare significance flags between
+the two conditions, and a difference in significance is not itself a
+significant difference <span class="citation">(Gelman and Stern
+2006)</span>. The DASB table in the previous section is the test of
+whether the contrast changed; this table describes the pattern once you
+have that answer.</p>
+</div>
+<div id="anchor-diagnostics" class="section level2">
+<h2>10. Anchor diagnostics</h2>
+<p>Items downweighted to near zero were effectively excluded from the
+robust scale estimate, which flags them as likely DIF-contaminated.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">anchor_weights</span>(mod)</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="co">#&gt;       human_weight ai_weight</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt; item1    0.0000000 0.0000000</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt; item2    0.9455790 0.9100670</span></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co">#&gt; item3    0.0000000 0.0000000</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="co">#&gt; item4    0.9861794 0.9988997</span></span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="co">#&gt; item5    0.0000000 0.0000000</span></span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a><span class="co">#&gt; item6    0.6093599 0.4496091</span></span></code></pre></div>
+</div>
+<div id="visualisation" class="section level2">
+<h2>11. Visualisation</h2>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;dif_forest&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Forest plot of item-level DIF estimates with confidence intervals under human and AI scoring." src="data:image/png;base64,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" alt="Forest plot of item-level DIF estimates with confidence intervals under human and AI scoring." /></p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;dasb&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Bar chart of DASB estimates per item with confidence intervals." src="data:image/png;base64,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" alt="Bar chart of DASB estimates per item with confidence intervals." /></p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;weights&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Dot plot of bi-square anchor weights per item in each scoring condition." src="data:image/png;base64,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" alt="Dot plot of bi-square anchor weights per item in each scoring condition." /></p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;rho&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Bi-square objective function against candidate location values, with the robust estimate marked." src="data:image/png;base64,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" alt="Bi-square objective function against candidate location values, with the robust estimate marked." /></p>
 </div>
 <div id="full-report" class="section level2">
-<h2>Full Report</h2>
-<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">summary</span>(mod)</span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="co">#&gt; =============================================================</span></span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="co">#&gt;  AI Differential Item Functioning Analysis (aiDIF)</span></span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="co">#&gt; =============================================================</span></span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co">#&gt; --- Human Scoring DIF ----------------------------------------</span></span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt;   Robust scale estimate:  -0.5776  (SE: 0.0747)</span></span>
-<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt;   Wald DIF tests:</span></span>
-<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt;            delta     se       z  p_val</span></span>
-<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; item1_d1  0.5693 0.0759  7.4995 0.0000</span></span>
-<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt; item2_d1  0.0366 0.1060  0.3448 0.7303</span></span>
-<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt; item3_d1  0.2302 0.0623  3.6953 0.0002</span></span>
-<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt; item4_d1  0.0163 0.0931  0.1756 0.8606</span></span>
-<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt; item5_d1  0.2700 0.0693  3.8947 0.0001</span></span>
-<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt; item6_d1 -0.1181 0.1232 -0.9584 0.3379</span></span>
-<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt; --- AI Scoring DIF -------------------------------------------</span></span>
-<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt;   Robust scale estimate:  -0.5921  (SE: 0.0748)</span></span>
-<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt;   Wald DIF tests:</span></span>
-<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt;            delta     se       z  p_val</span></span>
-<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="co">#&gt; item1_d1  0.5756 0.0761  7.5596 0.0000</span></span>
-<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a><span class="co">#&gt; item2_d1  0.0466 0.1046  0.4458 0.6557</span></span>
-<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt; item3_d1  0.5499 0.0619  8.8820 0.0000</span></span>
-<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt; item4_d1  0.0046 0.0926  0.0495 0.9605</span></span>
-<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a><span class="co">#&gt; item5_d1  0.3308 0.0695  4.7559 0.0000</span></span>
-<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a><span class="co">#&gt; item6_d1 -0.1455 0.1240 -1.1737 0.2405</span></span>
-<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a><span class="co">#&gt; --- Differential AI Scoring Bias (DASB) ---------------------</span></span>
-<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a><span class="co">#&gt;   H0: AI scoring shift does not differ across groups</span></span>
-<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a><span class="co">#&gt;   (Positive DASB =&gt; AI scoring disadvantages focal group)</span></span>
-<span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a><span class="co">#&gt;       shift_g1 shift_g2  DASB   se      z  p_val</span></span>
-<span id="cb3-33"><a href="#cb3-33" tabindex="-1"></a><span class="co">#&gt; item1     0.13     0.12 -0.01 0.14 -0.071 0.9431</span></span>
-<span id="cb3-34"><a href="#cb3-34" tabindex="-1"></a><span class="co">#&gt; item2     0.08     0.07 -0.01 0.14 -0.071 0.9431</span></span>
-<span id="cb3-35"><a href="#cb3-35" tabindex="-1"></a><span class="co">#&gt; item3     0.11     0.54  0.43 0.14  3.071 0.0021</span></span>
-<span id="cb3-36"><a href="#cb3-36" tabindex="-1"></a><span class="co">#&gt; item4     0.12     0.09 -0.03 0.14 -0.214 0.8303</span></span>
-<span id="cb3-37"><a href="#cb3-37" tabindex="-1"></a><span class="co">#&gt; item5     0.07     0.13  0.06 0.14  0.429 0.6682</span></span>
-<span id="cb3-38"><a href="#cb3-38" tabindex="-1"></a><span class="co">#&gt; item6     0.11     0.08 -0.03 0.14 -0.214 0.8303</span></span>
-<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-40"><a href="#cb3-40" tabindex="-1"></a><span class="co">#&gt; --- AI-Effect Classification ---------------------------------</span></span>
-<span id="cb3-41"><a href="#cb3-41" tabindex="-1"></a><span class="co">#&gt;   stable_clean  : not flagged in either condition</span></span>
-<span id="cb3-42"><a href="#cb3-42" tabindex="-1"></a><span class="co">#&gt;   stable_dif    : flagged in both (same direction)</span></span>
-<span id="cb3-43"><a href="#cb3-43" tabindex="-1"></a><span class="co">#&gt;   introduced    : flagged only under AI scoring</span></span>
-<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a><span class="co">#&gt;   masked        : flagged only under human scoring</span></span>
-<span id="cb3-45"><a href="#cb3-45" tabindex="-1"></a><span class="co">#&gt;   new_direction : flagged in both, opposite direction</span></span>
-<span id="cb3-46"><a href="#cb3-46" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-47"><a href="#cb3-47" tabindex="-1"></a><span class="co">#&gt;          human_delta ai_delta human_flag ai_flag       status</span></span>
-<span id="cb3-48"><a href="#cb3-48" tabindex="-1"></a><span class="co">#&gt; item1_d1      0.5693   0.5756       TRUE    TRUE   stable_dif</span></span>
-<span id="cb3-49"><a href="#cb3-49" tabindex="-1"></a><span class="co">#&gt; item2_d1      0.0366   0.0466      FALSE   FALSE stable_clean</span></span>
-<span id="cb3-50"><a href="#cb3-50" tabindex="-1"></a><span class="co">#&gt; item3_d1      0.2302   0.5499       TRUE    TRUE   stable_dif</span></span>
-<span id="cb3-51"><a href="#cb3-51" tabindex="-1"></a><span class="co">#&gt; item4_d1      0.0163   0.0046      FALSE   FALSE stable_clean</span></span>
-<span id="cb3-52"><a href="#cb3-52" tabindex="-1"></a><span class="co">#&gt; item5_d1      0.2700   0.3308       TRUE    TRUE   stable_dif</span></span>
-<span id="cb3-53"><a href="#cb3-53" tabindex="-1"></a><span class="co">#&gt; item6_d1     -0.1181  -0.1455      FALSE   FALSE stable_clean</span></span>
-<span id="cb3-54"><a href="#cb3-54" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-55"><a href="#cb3-55" tabindex="-1"></a><span class="co">#&gt;   Status counts:</span></span>
-<span id="cb3-56"><a href="#cb3-56" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb3-57"><a href="#cb3-57" tabindex="-1"></a><span class="co">#&gt; stable_clean   stable_dif </span></span>
-<span id="cb3-58"><a href="#cb3-58" tabindex="-1"></a><span class="co">#&gt;            3            3</span></span></code></pre></div>
+<h2>12. Full report</h2>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">summary</span>(mod)</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="co">#&gt; ============================================================== </span></span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="co">#&gt;  AI Differential Item Functioning Analysis (aiDIF)</span></span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="co">#&gt; ============================================================== </span></span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="co">#&gt; Items: 6   Scaling: pooled   Alpha: 0.05</span></span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="co">#&gt; DASB design: independent   Metric: linked   Adjustment: BH</span></span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="co">#&gt; --- Human scoring DIF ---------------------------------------</span></span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="co">#&gt;   Robust scale estimate: -0.5776  (SE: 0.0747)</span></span>
+<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="co">#&gt;   Iterations: 10   Multiple solutions: no</span></span>
+<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a><span class="co">#&gt;   Wald DIF tests:</span></span>
+<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a><span class="co">#&gt;         delta     se       z  p_val</span></span>
+<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a><span class="co">#&gt; item1  0.5693 0.0759  7.4995 0.0000</span></span>
+<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a><span class="co">#&gt; item2  0.0366 0.1060  0.3448 0.7303</span></span>
+<span id="cb14-17"><a href="#cb14-17" tabindex="-1"></a><span class="co">#&gt; item3  0.2302 0.0623  3.6953 0.0002</span></span>
+<span id="cb14-18"><a href="#cb14-18" tabindex="-1"></a><span class="co">#&gt; item4  0.0163 0.0931  0.1756 0.8606</span></span>
+<span id="cb14-19"><a href="#cb14-19" tabindex="-1"></a><span class="co">#&gt; item5  0.2700 0.0693  3.8947 0.0001</span></span>
+<span id="cb14-20"><a href="#cb14-20" tabindex="-1"></a><span class="co">#&gt; item6 -0.1181 0.1232 -0.9584 0.3379</span></span>
+<span id="cb14-21"><a href="#cb14-21" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-22"><a href="#cb14-22" tabindex="-1"></a><span class="co">#&gt; --- AI scoring DIF ------------------------------------------</span></span>
+<span id="cb14-23"><a href="#cb14-23" tabindex="-1"></a><span class="co">#&gt;   Robust scale estimate: -0.5921  (SE: 0.0748)</span></span>
+<span id="cb14-24"><a href="#cb14-24" tabindex="-1"></a><span class="co">#&gt;   Iterations: 11   Multiple solutions: no</span></span>
+<span id="cb14-25"><a href="#cb14-25" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-26"><a href="#cb14-26" tabindex="-1"></a><span class="co">#&gt;   Wald DIF tests:</span></span>
+<span id="cb14-27"><a href="#cb14-27" tabindex="-1"></a><span class="co">#&gt;         delta     se       z  p_val</span></span>
+<span id="cb14-28"><a href="#cb14-28" tabindex="-1"></a><span class="co">#&gt; item1  0.5756 0.0761  7.5596 0.0000</span></span>
+<span id="cb14-29"><a href="#cb14-29" tabindex="-1"></a><span class="co">#&gt; item2  0.0466 0.1046  0.4458 0.6557</span></span>
+<span id="cb14-30"><a href="#cb14-30" tabindex="-1"></a><span class="co">#&gt; item3  0.5499 0.0619  8.8820 0.0000</span></span>
+<span id="cb14-31"><a href="#cb14-31" tabindex="-1"></a><span class="co">#&gt; item4  0.0046 0.0926  0.0495 0.9605</span></span>
+<span id="cb14-32"><a href="#cb14-32" tabindex="-1"></a><span class="co">#&gt; item5  0.3308 0.0695  4.7559 0.0000</span></span>
+<span id="cb14-33"><a href="#cb14-33" tabindex="-1"></a><span class="co">#&gt; item6 -0.1455 0.1240 -1.1737 0.2405</span></span>
+<span id="cb14-34"><a href="#cb14-34" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-35"><a href="#cb14-35" tabindex="-1"></a><span class="co">#&gt; --- Differential AI Scoring Bias (DASB) ----------------------</span></span>
+<span id="cb14-36"><a href="#cb14-36" tabindex="-1"></a><span class="co">#&gt;   H0: the human-to-AI scoring shift is the same in both groups</span></span>
+<span id="cb14-37"><a href="#cb14-37" tabindex="-1"></a><span class="co">#&gt;   (Positive DASB =&gt; AI scoring disadvantages the focal group)</span></span>
+<span id="cb14-38"><a href="#cb14-38" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-39"><a href="#cb14-39" tabindex="-1"></a><span class="co">#&gt; Differential AI Scoring Bias</span></span>
+<span id="cb14-40"><a href="#cb14-40" tabindex="-1"></a><span class="co">#&gt;   Design: independent   Metric: linked   Adjustment: BH</span></span>
+<span id="cb14-41"><a href="#cb14-41" tabindex="-1"></a><span class="co">#&gt;   Estimated item-common metric offset: -0.0053</span></span>
+<span id="cb14-42"><a href="#cb14-42" tabindex="-1"></a><span class="co">#&gt;   Note: independence variance. Conservative if the same responses</span></span>
+<span id="cb14-43"><a href="#cb14-43" tabindex="-1"></a><span class="co">#&gt;         were scored under both conditions.</span></span>
+<span id="cb14-44"><a href="#cb14-44" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-45"><a href="#cb14-45" tabindex="-1"></a><span class="co">#&gt;   shift_g1 shift_g2    DASB     se   lower  upper       z  p_val  p_adj</span></span>
+<span id="cb14-46"><a href="#cb14-46" tabindex="-1"></a><span class="co">#&gt; 1     0.13     0.12 -0.0047 0.1243 -0.2484 0.2390 -0.0380 0.9697 0.9697</span></span>
+<span id="cb14-47"><a href="#cb14-47" tabindex="-1"></a><span class="co">#&gt; 2     0.08     0.07 -0.0047 0.1243 -0.2484 0.2390 -0.0380 0.9697 0.9697</span></span>
+<span id="cb14-48"><a href="#cb14-48" tabindex="-1"></a><span class="co">#&gt; 3     0.11     0.54  0.4353 0.1534  0.1346 0.7359  2.8378 0.0045 0.0273</span></span>
+<span id="cb14-49"><a href="#cb14-49" tabindex="-1"></a><span class="co">#&gt; 4     0.12     0.09 -0.0247 0.1248 -0.2694 0.2200 -0.1981 0.8430 0.9697</span></span>
+<span id="cb14-50"><a href="#cb14-50" tabindex="-1"></a><span class="co">#&gt; 5     0.07     0.13  0.0653 0.1278 -0.1853 0.3158  0.5106 0.6096 0.9697</span></span>
+<span id="cb14-51"><a href="#cb14-51" tabindex="-1"></a><span class="co">#&gt; 6     0.11     0.08 -0.0247 0.1248 -0.2694 0.2200 -0.1981 0.8430 0.9697</span></span>
+<span id="cb14-52"><a href="#cb14-52" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-53"><a href="#cb14-53" tabindex="-1"></a><span class="co">#&gt; --- AI-effect classification ---------------------------------</span></span>
+<span id="cb14-54"><a href="#cb14-54" tabindex="-1"></a><span class="co">#&gt;   Descriptive only. It compares significance flags between the two</span></span>
+<span id="cb14-55"><a href="#cb14-55" tabindex="-1"></a><span class="co">#&gt;   conditions; a change in flag status is not itself evidence of a</span></span>
+<span id="cb14-56"><a href="#cb14-56" tabindex="-1"></a><span class="co">#&gt;   change in effect (Gelman &amp; Stern, 2006). The DASB table above is</span></span>
+<span id="cb14-57"><a href="#cb14-57" tabindex="-1"></a><span class="co">#&gt;   the test of whether the group contrast actually changed.</span></span>
+<span id="cb14-58"><a href="#cb14-58" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-59"><a href="#cb14-59" tabindex="-1"></a><span class="co">#&gt;       human_delta     ai_delta human_flag ai_flag       status</span></span>
+<span id="cb14-60"><a href="#cb14-60" tabindex="-1"></a><span class="co">#&gt; item1  0.56933231  0.575603316       TRUE    TRUE   stable_dif</span></span>
+<span id="cb14-61"><a href="#cb14-61" tabindex="-1"></a><span class="co">#&gt; item2  0.03656025  0.046648397      FALSE   FALSE stable_clean</span></span>
+<span id="cb14-62"><a href="#cb14-62" tabindex="-1"></a><span class="co">#&gt; item3  0.23015316  0.549884606       TRUE    TRUE   stable_dif</span></span>
+<span id="cb14-63"><a href="#cb14-63" tabindex="-1"></a><span class="co">#&gt; item4  0.01634948  0.004582135      FALSE   FALSE stable_clean</span></span>
+<span id="cb14-64"><a href="#cb14-64" tabindex="-1"></a><span class="co">#&gt; item5  0.26998185  0.330766728       TRUE    TRUE   stable_dif</span></span>
+<span id="cb14-65"><a href="#cb14-65" tabindex="-1"></a><span class="co">#&gt; item6 -0.11810882 -0.145530542      FALSE   FALSE stable_clean</span></span>
+<span id="cb14-66"><a href="#cb14-66" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-67"><a href="#cb14-67" tabindex="-1"></a><span class="co">#&gt;   Status counts:</span></span>
+<span id="cb14-68"><a href="#cb14-68" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-69"><a href="#cb14-69" tabindex="-1"></a><span class="co">#&gt; stable_clean   stable_dif </span></span>
+<span id="cb14-70"><a href="#cb14-70" tabindex="-1"></a><span class="co">#&gt;            3            3</span></span></code></pre></div>
+<p><code>summary()</code> returns an object, so components can be
+extracted rather than scraped from printed output:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>s <span class="ot">&lt;-</span> <span class="fu">summary</span>(mod, <span class="at">adjust =</span> <span class="st">&quot;holm&quot;</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>s<span class="sc">$</span>dasb<span class="sc">$</span>p_adj</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="co">#&gt; [1] 1.00000000 1.00000000 0.02725664 1.00000000 1.00000000 1.00000000</span></span></code></pre></div>
 </div>
-<div id="the-dasb-test" class="section level2">
-<h2>The DASB Test</h2>
-<p><code>scoring_bias_test()</code> can also be called directly.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>sb <span class="ot">&lt;-</span> <span class="fu">scoring_bias_test</span>(eg<span class="sc">$</span>human, eg<span class="sc">$</span>ai)</span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="fu">print</span>(sb)</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt;       shift_g1 shift_g2  DASB   se      z  p_val</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt; item1     0.13     0.12 -0.01 0.14 -0.071 0.9431</span></span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt; item2     0.08     0.07 -0.01 0.14 -0.071 0.9431</span></span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt; item3     0.11     0.54  0.43 0.14  3.071 0.0021</span></span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt; item4     0.12     0.09 -0.03 0.14 -0.214 0.8303</span></span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="co">#&gt; item5     0.07     0.13  0.06 0.14  0.429 0.6682</span></span>
-<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="co">#&gt; item6     0.11     0.08 -0.03 0.14 -0.214 0.8303</span></span></code></pre></div>
-<p>Item 3 should be significant, reflecting the planted group-dependent
-AI scoring bias.</p>
+<div id="using-aidif-after-calibration-with-mirt" class="section level2">
+<h2>13. Using aiDIF after calibration with mirt</h2>
+<p><code>as_aidif()</code> converts a fitted multiple-group model
+directly into the structure aiDIF expects, replacing the manual
+parameter and covariance extraction earlier versions required. mirt is
+in <code>Suggests</code>, so this section runs only when it is
+installed.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">600</span></span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a>J <span class="ot">&lt;-</span> <span class="dv">8</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a>a <span class="ot">&lt;-</span> <span class="fu">runif</span>(J, <span class="fl">0.8</span>, <span class="fl">1.6</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(J, <span class="dv">0</span>, <span class="fl">0.6</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a>sim_group <span class="ot">&lt;-</span> <span class="cf">function</span>(n, a, d, <span class="at">mu =</span> <span class="dv">0</span>, <span class="at">d_shift =</span> <span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(d))) {</span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a>  th <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n, mu, <span class="dv">1</span>)</span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a>  p  <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">vapply</span>(th, <span class="cf">function</span>(t) <span class="fu">plogis</span>(a <span class="sc">*</span> t <span class="sc">+</span> d <span class="sc">+</span> d_shift), <span class="fu">numeric</span>(<span class="fu">length</span>(d))))</span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a>  <span class="fu">matrix</span>(<span class="fu">rbinom</span>(<span class="fu">length</span>(p), <span class="dv">1</span>, p), <span class="at">nrow =</span> n)</span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a>}</span>
+<span id="cb16-13"><a href="#cb16-13" tabindex="-1"></a></span>
+<span id="cb16-14"><a href="#cb16-14" tabindex="-1"></a><span class="co"># Human scoring: item 1 has DIF in the focal group.</span></span>
+<span id="cb16-15"><a href="#cb16-15" tabindex="-1"></a>dif_h <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fu">rep</span>(<span class="dv">0</span>, J <span class="sc">-</span> <span class="dv">1</span>))</span>
+<span id="cb16-16"><a href="#cb16-16" tabindex="-1"></a><span class="co"># AI scoring adds a uniform +0.1 drift, plus DASB at item 3.</span></span>
+<span id="cb16-17"><a href="#cb16-17" tabindex="-1"></a>drift <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fl">0.1</span>, J)</span>
+<span id="cb16-18"><a href="#cb16-18" tabindex="-1"></a>dasb  <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.4</span>, <span class="fu">rep</span>(<span class="dv">0</span>, J <span class="sc">-</span> <span class="dv">5</span>), <span class="dv">0</span>, <span class="dv">0</span>)</span>
+<span id="cb16-19"><a href="#cb16-19" tabindex="-1"></a></span>
+<span id="cb16-20"><a href="#cb16-20" tabindex="-1"></a>human <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">sim_group</span>(n, a, d),</span>
+<span id="cb16-21"><a href="#cb16-21" tabindex="-1"></a>               <span class="fu">sim_group</span>(n, a, d <span class="sc">+</span> dif_h, <span class="at">mu =</span> <span class="fl">0.5</span>))</span>
+<span id="cb16-22"><a href="#cb16-22" tabindex="-1"></a>ai    <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">sim_group</span>(n, a, d <span class="sc">+</span> drift),</span>
+<span id="cb16-23"><a href="#cb16-23" tabindex="-1"></a>               <span class="fu">sim_group</span>(n, a, d <span class="sc">+</span> dif_h <span class="sc">+</span> drift <span class="sc">+</span> dasb, <span class="at">mu =</span> <span class="fl">0.5</span>))</span>
+<span id="cb16-24"><a href="#cb16-24" tabindex="-1"></a>grp   <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;reference&quot;</span>, <span class="st">&quot;focal&quot;</span>), <span class="at">each =</span> n)</span>
+<span id="cb16-25"><a href="#cb16-25" tabindex="-1"></a></span>
+<span id="cb16-26"><a href="#cb16-26" tabindex="-1"></a><span class="fu">colnames</span>(human) <span class="ot">&lt;-</span> <span class="fu">colnames</span>(ai) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">&quot;item&quot;</span>, <span class="fu">seq_len</span>(J))</span>
+<span id="cb16-27"><a href="#cb16-27" tabindex="-1"></a></span>
+<span id="cb16-28"><a href="#cb16-28" tabindex="-1"></a><span class="co"># No invariance constraints: each group is calibrated on its own metric with</span></span>
+<span id="cb16-29"><a href="#cb16-29" tabindex="-1"></a><span class="co"># the latent mean fixed at 0 and variance at 1. That is exactly the input</span></span>
+<span id="cb16-30"><a href="#cb16-30" tabindex="-1"></a><span class="co"># robust scaling expects -- it estimates the linking constant itself, so</span></span>
+<span id="cb16-31"><a href="#cb16-31" tabindex="-1"></a><span class="co"># constraining anchors here would pre-empt the method.</span></span>
+<span id="cb16-32"><a href="#cb16-32" tabindex="-1"></a>human_mod <span class="ot">&lt;-</span> mirt<span class="sc">::</span><span class="fu">multipleGroup</span>(<span class="fu">as.data.frame</span>(human), <span class="dv">1</span>, <span class="at">group =</span> grp,</span>
+<span id="cb16-33"><a href="#cb16-33" tabindex="-1"></a>                                 <span class="at">itemtype =</span> <span class="st">&quot;2PL&quot;</span>, <span class="at">SE =</span> <span class="cn">TRUE</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb16-34"><a href="#cb16-34" tabindex="-1"></a>ai_mod    <span class="ot">&lt;-</span> mirt<span class="sc">::</span><span class="fu">multipleGroup</span>(<span class="fu">as.data.frame</span>(ai), <span class="dv">1</span>, <span class="at">group =</span> grp,</span>
+<span id="cb16-35"><a href="#cb16-35" tabindex="-1"></a>                                 <span class="at">itemtype =</span> <span class="st">&quot;2PL&quot;</span>, <span class="at">SE =</span> <span class="cn">TRUE</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb16-36"><a href="#cb16-36" tabindex="-1"></a></span>
+<span id="cb16-37"><a href="#cb16-37" tabindex="-1"></a>human_in <span class="ot">&lt;-</span> <span class="fu">as_aidif</span>(human_mod, <span class="at">groups =</span> <span class="fu">c</span>(<span class="st">&quot;reference&quot;</span>, <span class="st">&quot;focal&quot;</span>))</span>
+<span id="cb16-38"><a href="#cb16-38" tabindex="-1"></a>ai_in    <span class="ot">&lt;-</span> <span class="fu">as_aidif</span>(ai_mod,    <span class="at">groups =</span> <span class="fu">c</span>(<span class="st">&quot;reference&quot;</span>, <span class="st">&quot;focal&quot;</span>))</span>
+<span id="cb16-39"><a href="#cb16-39" tabindex="-1"></a></span>
+<span id="cb16-40"><a href="#cb16-40" tabindex="-1"></a>fit_mirt <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(human_in, ai_in, <span class="at">metric =</span> <span class="st">&quot;linked&quot;</span>, <span class="at">adjust =</span> <span class="st">&quot;BH&quot;</span>)</span>
+<span id="cb16-41"><a href="#cb16-41" tabindex="-1"></a><span class="fu">print</span>(fit_mirt)</span>
+<span id="cb16-42"><a href="#cb16-42" tabindex="-1"></a><span class="co">#&gt; AI-DIF Analysis</span></span>
+<span id="cb16-43"><a href="#cb16-43" tabindex="-1"></a><span class="co">#&gt; ----------------------------------------------</span></span>
+<span id="cb16-44"><a href="#cb16-44" tabindex="-1"></a><span class="co">#&gt; Human scoring  - robust scale est: 0.2777  (SE: 0.0812)</span></span>
+<span id="cb16-45"><a href="#cb16-45" tabindex="-1"></a><span class="co">#&gt;                - DIF items flagged: 2 / 8</span></span>
+<span id="cb16-46"><a href="#cb16-46" tabindex="-1"></a><span class="co">#&gt; AI scoring     - robust scale est: 0.3746  (SE: 0.1077)</span></span>
+<span id="cb16-47"><a href="#cb16-47" tabindex="-1"></a><span class="co">#&gt;                - DIF items flagged: 3 / 8</span></span>
+<span id="cb16-48"><a href="#cb16-48" tabindex="-1"></a><span class="co">#&gt; DASB test      - items with differential AI bias: 1 / 8 (BH-adjusted)</span></span>
+<span id="cb16-49"><a href="#cb16-49" tabindex="-1"></a><span class="co">#&gt;                - design: independent   metric: linked</span></span>
+<span id="cb16-50"><a href="#cb16-50" tabindex="-1"></a>fit_mirt<span class="sc">$</span>scoring_bias</span>
+<span id="cb16-51"><a href="#cb16-51" tabindex="-1"></a><span class="co">#&gt; Differential AI Scoring Bias</span></span>
+<span id="cb16-52"><a href="#cb16-52" tabindex="-1"></a><span class="co">#&gt;   Design: independent   Metric: linked   Adjustment: BH</span></span>
+<span id="cb16-53"><a href="#cb16-53" tabindex="-1"></a><span class="co">#&gt;   Estimated item-common metric offset: 0.0595</span></span>
+<span id="cb16-54"><a href="#cb16-54" tabindex="-1"></a><span class="co">#&gt;   Note: independence variance. Conservative if the same responses</span></span>
+<span id="cb16-55"><a href="#cb16-55" tabindex="-1"></a><span class="co">#&gt;         were scored under both conditions.</span></span>
+<span id="cb16-56"><a href="#cb16-56" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb16-57"><a href="#cb16-57" tabindex="-1"></a><span class="co">#&gt;   shift_g1 shift_g2    DASB     se   lower  upper       z  p_val  p_adj</span></span>
+<span id="cb16-58"><a href="#cb16-58" tabindex="-1"></a><span class="co">#&gt; 1  -0.0545   0.2439  0.2389 0.2313 -0.2144 0.6922  1.0328 0.3017 0.7535</span></span>
+<span id="cb16-59"><a href="#cb16-59" tabindex="-1"></a><span class="co">#&gt; 2   0.3266   0.2694 -0.1168 0.2648 -0.6358 0.4023 -0.4409 0.6593 0.7535</span></span>
+<span id="cb16-60"><a href="#cb16-60" tabindex="-1"></a><span class="co">#&gt; 3  -0.0707   0.6101  0.6213 0.2122  0.2054 1.0371  2.9283 0.0034 0.0273</span></span>
+<span id="cb16-61"><a href="#cb16-61" tabindex="-1"></a><span class="co">#&gt; 4   0.1515   0.0991 -0.1119 0.1789 -0.4624 0.2387 -0.6254 0.5317 0.7535</span></span>
+<span id="cb16-62"><a href="#cb16-62" tabindex="-1"></a><span class="co">#&gt; 5  -0.0007   0.2136  0.1548 0.2201 -0.2765 0.5861  0.7033 0.4819 0.7535</span></span>
+<span id="cb16-63"><a href="#cb16-63" tabindex="-1"></a><span class="co">#&gt; 6   0.1598   0.1210 -0.0983 0.1653 -0.4222 0.2257 -0.5945 0.5522 0.7535</span></span>
+<span id="cb16-64"><a href="#cb16-64" tabindex="-1"></a><span class="co">#&gt; 7   0.2592   0.4245  0.1059 0.1953 -0.2768 0.4886  0.5422 0.5877 0.7535</span></span>
+<span id="cb16-65"><a href="#cb16-65" tabindex="-1"></a><span class="co">#&gt; 8   0.0966   0.1374 -0.0187 0.2083 -0.4270 0.3895 -0.0900 0.9283 0.9283</span></span></code></pre></div>
 </div>
-<div id="ai-effect-classification" class="section level2">
-<h2>AI-Effect Classification</h2>
-<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>eff <span class="ot">&lt;-</span> <span class="fu">ai_effect_summary</span>(mod<span class="sc">$</span>dif_human, mod<span class="sc">$</span>dif_ai)</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">print</span>(eff)</span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt;          human_delta ai_delta human_flag ai_flag       status</span></span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; item1_d1      0.5693   0.5756       TRUE    TRUE   stable_dif</span></span>
-<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; item2_d1      0.0366   0.0466      FALSE   FALSE stable_clean</span></span>
-<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt; item3_d1      0.2302   0.5499       TRUE    TRUE   stable_dif</span></span>
-<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; item4_d1      0.0163   0.0046      FALSE   FALSE stable_clean</span></span>
-<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; item5_d1      0.2700   0.3308       TRUE    TRUE   stable_dif</span></span>
-<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; item6_d1     -0.1181  -0.1455      FALSE   FALSE stable_clean</span></span></code></pre></div>
-<table>
-<colgroup>
-<col width="50%" />
-<col width="50%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Status</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>introduced</code></td>
-<td>AI scoring creates DIF not present under human scoring</td>
-</tr>
-<tr class="even">
-<td><code>masked</code></td>
-<td>AI scoring hides DIF that existed under human scoring</td>
-</tr>
-<tr class="odd">
-<td><code>stable_dif</code></td>
-<td>DIF detected in both conditions</td>
-</tr>
-<tr class="even">
-<td><code>stable_clean</code></td>
-<td>No DIF in either condition</td>
-</tr>
-</tbody>
-</table>
+<div id="simulating-item-parameter-inputs" class="section level2">
+<h2>14. Simulating item-parameter inputs</h2>
+<p><code>simulate_aidif_data()</code> does <strong>not</strong> simulate
+respondent-level item responses and refit IRT models. It directly
+generates item-parameter estimates and their asymptotic covariance
+matrices, consistent with a 2PL fitted to <code>n_obs</code>
+observations per group. It is intended for package demonstration and
+method benchmarking, not as a substitute for a full response-level
+simulation study. For the latter, use the mirt workflow in the previous
+section.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">simulate_aidif_data</span>(<span class="at">n_items =</span> <span class="dv">8</span>, <span class="at">n_obs =</span> <span class="dv">600</span>,</span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>                           <span class="at">dif_items =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">dif_mag =</span> <span class="fl">0.5</span>,</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a>                           <span class="at">dasb_items =</span> <span class="dv">5</span>, <span class="at">dasb_mag =</span> <span class="fl">0.4</span>, <span class="at">seed =</span> <span class="dv">123</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a>sim_mod <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(dat<span class="sc">$</span>human, dat<span class="sc">$</span>ai, <span class="at">metric =</span> <span class="st">&quot;linked&quot;</span>, <span class="at">adjust =</span> <span class="st">&quot;BH&quot;</span>)</span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="fu">print</span>(sim_mod)</span>
+<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a><span class="co">#&gt; AI-DIF Analysis</span></span>
+<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a><span class="co">#&gt; ----------------------------------------------</span></span>
+<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a><span class="co">#&gt; Human scoring  - robust scale est: -0.2670  (SE: 0.0322)</span></span>
+<span id="cb17-9"><a href="#cb17-9" tabindex="-1"></a><span class="co">#&gt;                - DIF items flagged: 4 / 8</span></span>
+<span id="cb17-10"><a href="#cb17-10" tabindex="-1"></a><span class="co">#&gt; AI scoring     - robust scale est: 0.0536  (SE: 0.0363)</span></span>
+<span id="cb17-11"><a href="#cb17-11" tabindex="-1"></a><span class="co">#&gt;                - DIF items flagged: 5 / 8</span></span>
+<span id="cb17-12"><a href="#cb17-12" tabindex="-1"></a><span class="co">#&gt; DASB test      - items with differential AI bias: 1 / 8 (BH-adjusted)</span></span>
+<span id="cb17-13"><a href="#cb17-13" tabindex="-1"></a><span class="co">#&gt;                - design: independent   metric: linked</span></span></code></pre></div>
 </div>
-<div id="visualisations" class="section level2">
-<h2>Visualisations</h2>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;dif_forest&quot;</span>)   <span class="co"># human vs AI DIF side by side</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;dasb&quot;</span>)         <span class="co"># DASB bar chart with error bars</span></span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">plot</span>(mod, <span class="at">type =</span> <span class="st">&quot;weights&quot;</span>)      <span class="co"># bi-square anchor weights</span></span></code></pre></div>
-</div>
-<div id="simulation" class="section level2">
-<h2>Simulation</h2>
-<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">simulate_aidif_data</span>(</span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">n_items    =</span> <span class="dv">8</span>,</span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">n_obs      =</span> <span class="dv">600</span>,</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="at">dif_items  =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>),</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>  <span class="at">dif_mag    =</span> <span class="fl">0.5</span>,</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>  <span class="at">dasb_items =</span> <span class="dv">5</span>,</span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>  <span class="at">dasb_mag   =</span> <span class="fl">0.4</span>,</span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>  <span class="at">seed       =</span> <span class="dv">123</span></span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>)</span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>sim_mod <span class="ot">&lt;-</span> <span class="fu">fit_aidif</span>(dat<span class="sc">$</span>human, dat<span class="sc">$</span>ai)</span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="fu">print</span>(sim_mod)</span>
-<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt; AI-DIF Analysis</span></span>
-<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt; ----------------------------------------</span></span>
-<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt; Human scoring  — robust scale est: -0.2670  (SE: 0.0322)</span></span>
-<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt;                — DIF items flagged: 4 / 8</span></span>
-<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt; AI scoring     — robust scale est: 0.0536  (SE: 0.0363)</span></span>
-<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt;                — DIF items flagged: 5 / 8</span></span>
-<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="co">#&gt; DASB test      — items with differential AI bias: 1 / 8</span></span></code></pre></div>
+<div id="limitations" class="section level2">
+<h2>15. Limitations</h2>
+<ul>
+<li>aiDIF works from calibrated item parameters. It cannot detect
+problems introduced during calibration itself.</li>
+<li>The linked metric assumes a majority of items are free of
+scoring-condition-by-group effects. If most items are affected, the
+estimated offset absorbs the signal and DASB estimates shrink toward
+zero.</li>
+<li>Variance under <code>metric = &quot;linked&quot;</code> is a first-order
+approximation that accounts for each item’s leverage on the estimated
+offset but treats the bi-square weights as fixed.</li>
+<li><code>design = &quot;paired&quot;</code> uses only the diagonal of the
+supplied cross-condition covariance.</li>
+<li>Only unidimensional models with a single slope per item are
+supported.</li>
+<li>The AI-effect classification is descriptive, not inferential.</li>
+</ul>
 </div>
 <div id="references" class="section level2">
 <h2>References</h2>
-<ul>
-<li>Holland, P. W., &amp; Thayer, D. T. (1988). Differential item
-performance and the Mantel-Haenszel procedure. In <em>Test validity</em>
-(pp. 129–145). Erlbaum.</li>
-<li>Halpin, P., Nickodem, K., &amp; Eagle, J. (2024). <em>robustDIF:
-Differential Item Functioning Using Robust Scaling</em>. R package
-version 0.2.0.</li>
-</ul>
+<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="ref-gelman2006" class="csl-entry">
+Gelman, Andrew, and Hal Stern. 2006. <span>“The Difference Between
+<span>‘Significant’</span> and <span>‘Not Significant’</span> Is Not
+Itself Statistically Significant.”</span> <em>The American
+Statistician</em> 60 (4): 328–31. <a href="https://doi.org/10.1198/000313006X152649">https://doi.org/10.1198/000313006X152649</a>.
+</div>
+<div id="ref-halpin2024" class="csl-entry">
+Halpin, Peter F. 2024. <span>“Differential Item Functioning via Robust
+Scaling.”</span> <em>Psychometrika</em> 89 (3): 796–821. <a href="https://doi.org/10.1007/s11336-024-09957-6">https://doi.org/10.1007/s11336-024-09957-6</a>.
+</div>
+</div>
 </div>
 
 

@@ -2,19 +2,32 @@
 % Please edit documentation in R/class_functions.R
 \name{summary.aidif}
 \alias{summary.aidif}
-\title{S3 summary method for class \code{"aidif"}.}
+\title{S3 summary method for class \code{"aidif"}}
 \usage{
-\method{summary}{aidif}(object, ...)
+\method{summary}{aidif}(object, adjust = NULL, ...)
 }
 \arguments{
 \item{object}{An object of class \code{"aidif"}.}
 
+\item{adjust}{Optional multiplicity adjustment for the DASB p-values,
+recomputed from the unadjusted values. Any
+\code{\link[stats]{p.adjust}} method, or \code{NULL} (default) to keep
+whatever \code{\link{fit_aidif}} produced.}
+
 \item{...}{Further arguments (currently ignored).}
 }
 \value{
-\code{NULL}, invisibly.
+An object of class \code{"summary.aidif"}. Print it to see the
+  report, or extract components directly.
 }
 \description{
-Prints a detailed report including DIF test tables for each scoring
-condition, the DASB table, and the AI-effect classification.
+Assembles the DIF test tables for each scoring condition, the DASB table,
+and the AI-effect classification into a single object.
+}
+\examples{
+eg <- make_aidif_eg()
+mod <- fit_aidif(eg$human, eg$ai)
+s <- summary(mod, adjust = "BH")
+s$dasb
+
 }

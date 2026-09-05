@@ -2,41 +2,52 @@
 % Please edit documentation in R/scoring_bias.R
 \name{ai_effect_summary}
 \alias{ai_effect_summary}
-\title{Summarise the effect of AI scoring on DIF flagging.}
+\title{Summarise the effect of AI scoring on DIF flagging}
 \usage{
-ai_effect_summary(dif_human, dif_ai, alpha = 0.05)
+ai_effect_summary(dif_human, dif_ai = NULL, alpha = 0.05)
 }
 \arguments{
-\item{dif_human}{A \code{data.frame} returned by
-\code{\link{fit_aidif}} for the human scoring condition.}
+\item{dif_human}{A DIF table from \code{\link{fit_aidif}}, or an
+\code{aidif} object.}
 
-\item{dif_ai}{A \code{data.frame} returned by
-\code{\link{fit_aidif}} for the AI scoring condition.}
+\item{dif_ai}{A DIF table from \code{\link{fit_aidif}}, or \code{NULL}
+when \code{dif_human} is a complete \code{aidif} object.}
 
-\item{alpha}{Significance threshold for flagging. Default: \code{0.05}.}
+\item{alpha}{Flagging threshold. Default \code{0.05}.}
 }
 \value{
-A \code{data.frame} with one row per item/threshold and columns:
-\describe{
-  \item{\code{human_delta}}{Estimated DIF effect under human scoring.}
-  \item{\code{ai_delta}}{Estimated DIF effect under AI scoring.}
-  \item{\code{human_flag}}{Logical: flagged under human scoring?}
-  \item{\code{ai_flag}}{Logical: flagged under AI scoring?}
-  \item{\code{status}}{Classification (see Description).}
-}
+A data.frame with columns \code{human_delta}, \code{ai_delta},
+  \code{human_flag}, \code{ai_flag}, and \code{status}. Values are
+  unrounded.
 }
 \description{
-Compares the DIF flagging patterns from human and AI scoring conditions
-and classifies each item as: \code{"stable_clean"} (not flagged in
-either), \code{"stable_dif"} (flagged in both), \code{"introduced"}
-(flagged only under AI), \code{"masked"} (flagged only under human), or
-\code{"new_direction"} (flagged in both but bias reverses sign).
+Compares the DIF flagging patterns from the human and AI scoring
+conditions and labels each item \code{"stable_clean"} (not flagged in
+either), \code{"stable_dif"} (flagged in both, same direction),
+\code{"introduced"} (flagged only under AI), \code{"masked"} (flagged
+only under human), or \code{"new_direction"} (flagged in both, opposite
+directions).
 }
-\examples{
-eg <- make_aidif_eg()
-mod <- fit_aidif(eg$human, eg$ai)
-ai_effect_summary(mod$dif_human, mod$dif_ai)
+\section{Interpretation}{
 
+These labels are \strong{descriptive only}. They are derived from a pair
+of significance flags, and a difference in significance is not itself a
+significant difference (Gelman and Stern, 2006). An item can move from
+"not flagged" to "flagged" through sampling variation alone. Use
+\code{\link{scoring_bias_test}} to test whether the group contrast
+actually changed; use these labels to describe the pattern afterwards.
+}
+
+\examples{
+eg  <- make_aidif_eg()
+mod <- fit_aidif(eg$human, eg$ai)
+ai_effect_summary(mod)
+
+}
+\references{
+Gelman, A. and Stern, H. (2006). The difference between "significant" and
+"not significant" is not itself statistically significant.
+\emph{The American Statistician}, 60(4), 328--331.
 }
 \seealso{
 \code{\link{scoring_bias_test}}, \code{\link{fit_aidif}}

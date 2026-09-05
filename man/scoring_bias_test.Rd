@@ -2,57 +2,126 @@
 % Please edit documentation in R/scoring_bias.R
 \name{scoring_bias_test}
 \alias{scoring_bias_test}
-\title{Differential AI Scoring Bias (DASB) test.}
+\title{Differential AI Scoring Bias (DASB) test}
 \usage{
-scoring_bias_test(human_mle, ai_mle, fun = "d_fun3")
+scoring_bias_test(
+  human_mle,
+  ai_mle,
+  design = c("independent", "paired"),
+  cross_cov = NULL,
+  metric = c("common", "linked"),
+  adjust = "none",
+  alpha = 0.05,
+  tune = NULL
+)
 }
 \arguments{
-\item{human_mle}{Output of \code{\link{simulate_aidif_data}} for
-human-scored data.}
+\item{human_mle}{An mle list for the human scoring condition.}
 
-\item{ai_mle}{Output of \code{\link{simulate_aidif_data}} for
-AI-scored data.  Must have the same item/group structure.}
+\item{ai_mle}{An mle list for the AI scoring condition, with the same
+item and group structure.}
 
-\item{fun}{Scaling function (passed to
-the internal scaling function) to use when normalising shifts.
-Default: \code{"d_fun3"}.}
+\item{design}{Either \code{"independent"} (default) or \code{"paired"}.
+\code{"paired"} requires \code{cross_cov}.}
+
+\item{cross_cov}{Optional list with elements \code{group.1} and
+\code{group.2}, each a matrix of cross-condition covariances
+\eqn{\mathrm{Cov}(\hat\theta^H, \hat\theta^A)} for that group, with the
+same dimension and parameter ordering as the entries of
+\code{human_mle$var.cov}. Only the diagonal is used in this release.
+Ignored when \code{design = "independent"}.}
+
+\item{metric}{Either \code{"common"} (default) or \code{"linked"}.
+See Identification.}
+
+\item{adjust}{Multiplicity adjustment applied across items within this
+DASB analysis. Any method accepted by \code{\link[stats]{p.adjust}},
+or \code{"none"} (default). The adjustment family is the set of items
+in this call; it does not span the human-DIF and AI-DIF tests.}
+
+\item{alpha}{Confidence level complement for the returned intervals.
+Default \code{0.05}.}
+
+\item{tune}{Bi-square tuning constant used when \code{metric = "linked"}.
+Defaults to \code{qnorm(1 - alpha/2)}, matching the convention used by
+\code{\link{estimate_robust_scale}} for within-condition scaling, so that
+both robust steps downweight on the same scale. Do not change this
+without changing the engine to match.}
 }
 \value{
-A \code{data.frame} with one row per item (per threshold for
-  polytomous items) and columns:
-\describe{
-  \item{\code{shift_g1}}{Scoring shift \eqn{\delta_{i1} = d_{i1}^{AI} - d_{i1}^{H}}.}
-  \item{\code{shift_g2}}{Scoring shift \eqn{\delta_{i2} = d_{i2}^{AI} - d_{i2}^{H}}.}
-  \item{\code{DASB}}{Differential AI Scoring Bias: \eqn{\delta_{i2} - \delta_{i1}}.}
-  \item{\code{se}}{Standard error of DASB under the delta method.}
-  \item{\code{z}}{Wald z-statistic.}
-  \item{\code{p_val}}{Two-tailed p-value.}
-}
+A data frame of class \code{"dasb"}, one row per item (per
+  threshold for polytomous items), with columns \code{shift_g1},
+  \code{shift_g2}, \code{DASB}, \code{se}, \code{lower}, \code{upper},
+  \code{z}, \code{p_val}, and --- when \code{adjust != "none"} ---
+  \code{p_adj}. Values are unrounded. Attributes record \code{design},
+  \code{metric}, \code{adjust}, \code{alpha}, and, when linked, the
+  estimated \code{offset} and its bi-square \code{offset_weights}.
 }
 \description{
 For each item, computes the change in item intercept from human to AI
-scoring within each group, then tests whether this scoring shift differs
-significantly across groups.  A significant result indicates the AI
-scoring engine introduces a \emph{group-dependent} parameter distortion —
-i.e., the AI does not merely re-scale all items uniformly but disfavours
-(or favours) one group at specific items.
+scoring within each group, then tests whether that scoring shift differs
+across groups. A nonzero DASB indicates that the move from human to AI
+scoring changed the group contrast for that item, over and above any
+uniform recalibration that affects both groups equally.
 }
-\details{
-\strong{Estimand.} Define the scoring shift in group \eqn{g} for item
-\eqn{i} threshold \eqn{j} as:
-\deqn{\delta_{igj} = d_{igj}^{\text{AI}} - d_{igj}^{\text{Human}}}
-The DASB is \eqn{\delta_{i2j} - \delta_{i1j}}.  Under
-\eqn{H_0: \text{DASB}_{ij} = 0} and independence across scoring
-conditions and groups,
-\deqn{\widehat{\mathrm{Var}}(\text{DASB}_{ij}) =
-  (\sigma_{i1j}^{H})^2 + (\sigma_{i2j}^{H})^2 +
-  (\sigma_{i1j}^{AI})^2 + (\sigma_{i2j}^{AI})^2}
-where each \eqn{\sigma^2} is the diagonal element of the corresponding
-group-specific covariance matrix.
+\section{Estimand}{
+
+Let \eqn{d_{igs}} denote the intercept for item \eqn{i}, group
+\eqn{g \in \{R, F\}}, under scoring condition \eqn{s \in \{H, A\}}.
+The within-group scoring shift is
+\deqn{\delta_{ig} = d_{igA} - d_{igH}}
+and
+\deqn{DASB_i = \delta_{iF} - \delta_{iR} = DIF_i^A - DIF_i^H.}
 }
+
+\section{Identification}{
+
+If the four calibrations each carry their own arbitrary metric origin
+\eqn{c_{gs}}, those constants contribute
+\eqn{(c_{FA} - c_{FH} - c_{RA} + c_{RH})} to \emph{every} item's DASB.
+Raw DASB is therefore identified only up to an item-common additive
+offset, which is perfectly confounded with a uniform DASB affecting all
+items equally. Two options:
+\describe{
+  \item{\code{metric = "common"}}{Assumes the four calibrations are
+    already on a commensurate metric, so the offset is zero. This is the
+    0.1.0 behaviour and is appropriate only when linking was established
+    upstream.}
+  \item{\code{metric = "linked"}}{Estimates the offset from the data with
+    the same bi-square M-estimator the package uses for within-condition
+    robust scaling, and reports DASB relative to it. This assumes the
+    majority of items have no scoring-condition-by-group effect --- the
+    same majority assumption that underlies robust DIF scaling.}
+}
+}
+
+\section{Inference}{
+
+With \code{design = "independent"} the variance is the sum of the four
+marginal variances. This is the 0.1.0 formula. It is appropriate when the
+human and AI calibrations come from disjoint respondent samples.
+
+With \code{design = "paired"} --- the same responses scored twice --- the
+cross-condition covariance within each group is subtracted:
+\deqn{\mathrm{Var}(DASB_i) = \sum_{g,s} \mathrm{Var}(d_{igs})
+  - 2\mathrm{Cov}(d_{iFH}, d_{iFA}) - 2\mathrm{Cov}(d_{iRH}, d_{iRA}).}
+Cross-\emph{group} covariances are taken to be zero, since the reference
+and focal groups comprise disjoint respondents.
+
+Because that cross-condition covariance is typically positive, the
+independence variance is an \emph{upper bound} in paired designs: using
+\code{design = "independent"} on paired data yields conservative
+(too large) p-values, not anti-conservative ones.
+}
+
 \examples{
 eg <- make_aidif_eg()
+
+# 0.1.0-equivalent behaviour
 scoring_bias_test(eg$human, eg$ai)
+
+# Robustly centred, with Benjamini-Hochberg adjustment
+scoring_bias_test(eg$human, eg$ai, metric = "linked", adjust = "BH")
 
 }
 \seealso{

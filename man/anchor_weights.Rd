@@ -2,7 +2,7 @@
 % Please edit documentation in R/scoring_bias.R
 \name{anchor_weights}
 \alias{anchor_weights}
-\title{Anchor item weights from the robust AI-DIF procedure.}
+\title{Anchor item weights from the robust AI-DIF procedure}
 \usage{
 anchor_weights(object)
 }
@@ -10,17 +10,16 @@ anchor_weights(object)
 \item{object}{An \code{aidif} object from \code{\link{fit_aidif}}.}
 }
 \value{
-A \code{data.frame} with columns \code{human_weight} and
-  (if AI data were provided) \code{ai_weight}.  Higher weight means
-  the item is contributing more to the robust scale estimate.
+A data.frame with column \code{human_weight} and, when AI data
+  were supplied, \code{ai_weight}. Values are unrounded.
 }
 \description{
 Returns the bi-square weights assigned to each item under each scoring
-condition.  Items with weight near zero are effectively excluded from
-the robust scaling estimate, indicating likely DIF contamination.
+condition. Items with weight near zero are effectively excluded from the
+robust scaling estimate, indicating likely DIF contamination.
 }
 \examples{
-eg <- make_aidif_eg()
+eg  <- make_aidif_eg()
 mod <- fit_aidif(eg$human, eg$ai)
 anchor_weights(mod)
 

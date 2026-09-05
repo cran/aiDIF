@@ -26,7 +26,7 @@ tuning parameter \eqn{k = z_{1-\alpha/2}}. Default 0.05.}
 \item{maxit}{Maximum IRLS iterations. Default \code{100}.}
 }
 \value{
-A list of class \code{rdif_fit} with elements:
+A list of class \code{rdif} with elements:
 \describe{
   \item{\code{est}}{Estimated robust scale parameter.}
   \item{\code{weights}}{Bi-square item weights.}

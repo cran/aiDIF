@@ -62,11 +62,16 @@ compute_scaling_fn <- function(mle,
   )
   
   y <- c(t(num / denom))
-  names(y) <- paste0(
-    rep(rownames(g1), each = n_thresholds),
-    "_d",
-    rep(seq_len(n_thresholds), times = n_items)
-  )
+  # Row labels must match those produced by scoring_bias_test(), otherwise the
+  # DIF tables and the DASB table in the same aidif object disagree about item
+  # names. Single-threshold items get the bare item name.
+  names(y) <- if (n_thresholds == 1L) {
+    rownames(g1)
+  } else {
+    paste0(rep(rownames(g1), each = n_thresholds),
+           "_d",
+           rep(seq_len(n_thresholds), times = n_items))
+  }
   y
 }
 
@@ -238,13 +243,51 @@ lts_location <- function(y, trim = 0.5) {
 #' Grid search for bi-square objective minimum (starting value)
 #' @keywords internal
 grid_rho_search <- function(y, var_fn, k, width = 0.01) {
-  theta_grid <- seq(max(min(y), -2), min(max(y), 2), by = width)
+  # The [-2, 2] clamp inverts when every scaling value falls outside that
+  # interval (large uniform group differences), which made seq() error on the
+  # sign of `by`. Fall back to the observed range, then to a point estimate.
+  lo <- max(min(y), -2)
+  hi <- min(max(y),  2)
+  if (!is.finite(lo) || !is.finite(hi) || lo >= hi) {
+    lo <- min(y); hi <- max(y)
+  }
+  if (!is.finite(lo) || !is.finite(hi) || lo >= hi) {
+    return(stats::median(y))
+  }
+  theta_grid <- seq(lo, hi, by = width)
   rho_vals <- vapply(theta_grid, function(th) {
     var_y <- var_fn(th)
     u     <- (y - th) / sqrt(var_y)
     sum(bisq_rho(u, k))
   }, numeric(1))
   theta_grid[which.min(rho_vals)]
+}
+
+
+#' Objective curve for the bi-square rho plot
+#'
+#' Evaluates the bi-square objective over a grid of candidate location values
+#' spanning the observed scaling functions and the solution, so that
+#' \code{plot(fit, type = "rho")} has something to draw.
+#'
+#' @param y      Scaling function values.
+#' @param var_fn Function returning the variance of \code{y} at a given theta.
+#' @param k      Bi-square tuning parameter.
+#' @param est    The estimated robust scale parameter.
+#' @param n_grid Number of grid points. Default 200.
+#'
+#' @return A data.frame with columns \code{theta} and \code{rho}.
+#' @keywords internal
+rho_curve <- function(y, var_fn, k, est, n_grid = 200L) {
+  rng <- range(c(y, est), na.rm = TRUE)
+  pad <- max(diff(rng) * 0.15, 0.1)
+  grid <- seq(rng[1L] - pad, rng[2L] + pad, length.out = n_grid)
+  rho <- vapply(grid, function(th) {
+    v <- tryCatch(var_fn(th), error = function(e) NA_real_)
+    if (anyNA(v) || any(v <= 0)) return(NA_real_)
+    sum(bisq_rho((y - th) / sqrt(v), k))
+  }, numeric(1))
+  data.frame(theta = grid, rho = rho)
 }
 
 
@@ -263,7 +306,7 @@ grid_rho_search <- function(y, var_fn, k, width = 0.01) {
 #' @param tol   Convergence tolerance. Default \code{1e-7}.
 #' @param maxit Maximum IRLS iterations. Default \code{100}.
 #'
-#' @return A list of class \code{rdif_fit} with elements:
+#' @return A list of class \code{rdif} with elements:
 #' \describe{
 #'   \item{\code{est}}{Estimated robust scale parameter.}
 #'   \item{\code{weights}}{Bi-square item weights.}
@@ -325,15 +368,30 @@ estimate_robust_scale <- function(mle,
   }
   
   sols     <- lapply(starts, run_irls)
-  rho_vals <- sapply(sols, `[[`, "rho_value")
+  rho_vals <- vapply(sols, `[[`, numeric(1), "rho_value")
   best     <- sols[[which.min(rho_vals)]]
-  
+
+  # Whether the three starting values converged to materially different
+  # solutions. summary.aidif() has always tried to report this; until 0.2.0
+  # nothing computed it, so that line was silently dropped from the output.
+  all_est <- vapply(sols, `[[`, numeric(1), "est")
+  multiple_solutions <- any(abs(all_est - best$est) > sqrt(tol))
+
   # Covariance at solution
   Vcov <- vcov_scaling_fn(mle, best$est, scale_by)
-  
+
   best$y        <- y
   best$k        <- k
   best$vcov_est <- Vcov
+  best$scale_by <- scale_by
+  best$alpha    <- alpha
+  best$starts   <- all_est
+  best$multiple.solutions <- multiple_solutions
+
+  # Objective curve for plot(type = "rho"). .plot_rho() has always read
+  # `rho.plot`, but nothing in the package ever created it, so that plot type
+  # errored on every call since 0.1.0.
+  best$rho.plot <- rho_curve(y, var_at, k, best$est)
   best$dif_test <- wald_dif_test(y, best$est, Vcov)
   best$dtf_test <- wald_dtf_test(y, best$est, best$weights,
                                  Vcov, vcov_scaling_fn(mle, NULL, scale_by), k)
@@ -369,7 +427,7 @@ wald_dif_test <- function(y, theta, Vcov) {
   I_min_P <- diag(1, n) - P
   se    <- sqrt(pmax(Matrix::diag(Matrix::t(I_min_P) %*% Vcov %*% I_min_P), 0))
   z     <- ifelse(se > 0, delta / se, NA_real_)
-  p     <- 2 * (1 - pnorm(abs(z)))
+  p     <- 2 * pnorm(-abs(z))
   
   data.frame(delta = delta, se = se, z = z, p_val = p,
              row.names = names(y))
@@ -409,7 +467,7 @@ wald_dtf_test <- function(y, theta, weights, Vcov_H0, Vcov_raw, k) {
   se_delta <- sqrt(pmax(as.numeric(Matrix::t(v_diff) %*% Vcov_raw %*% v_diff), 0))
   
   z   <- if (se_delta > 0) delta / se_delta else NA_real_
-  p   <- 2 * (1 - pnorm(abs(z)))
+  p   <- 2 * pnorm(-abs(z))
   
   data.frame(naive_est = ybar, naive_se = se_mean,
              robust_est = theta, robust_se = se_rob,
