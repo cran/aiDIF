@@ -121,16 +121,51 @@ $$\mathrm{Var}(\mathrm{DASB}_i) = \sum_{g,s}\mathrm{Var}(d_{igs})
 
 That covariance is normally positive, so the independence variance is an
 **upper bound** for paired data. Using `design = "independent"` on paired
-data gives conservative p-values, not anti-conservative ones. If you do not
-have the cross-condition covariance, the default is the safe choice; say so
-in your write-up rather than pretending the design was independent.
+data gives conservative p-values, not anti-conservative ones.
+
+No single calibration produces the cross-condition covariance. From 0.3.0,
+`paired_cross_cov()` estimates it from the raw item scores by resampling
+examinees within group and refitting both calibrations on each resample
+(Section 5a). If you already hold the matrix, pass it directly:
 
 ```{r paired, eval = FALSE}
-# With cross-condition covariance available:
 fit_paired <- fit_aidif(eg$human, eg$ai,
                         design    = "paired",
                         cross_cov = my_cross_cov)
 ```
+
+## 5a. Starting from item scores
+
+The usual paired study has one data set of responses (for example, essays)
+and two score matrices: human ratings and AI ratings of the same responses,
+in the same row order. `fit_aidif_responses()` calibrates both conditions in
+mirt, estimates the cross-condition covariance by bootstrap, and runs the
+whole analysis. The example below uses `simulate_aidif_responses()`, which
+generates paired graded scores with a known DASB on item 3.
+
+```{r responses, eval = requireNamespace("mirt", quietly = TRUE)}
+sim <- simulate_aidif_responses(n_per_group = 400, n_items = 6, n_cat = 3,
+                                dasb_items = 3, dasb_mag = 0.6, seed = 21)
+sim
+
+fit_resp <- fit_aidif_responses(sim$human, sim$ai, sim$group,
+                                groups = c("reference", "focal"),
+                                n_boot = 30, seed = 1)
+fit_resp$cross_cov
+fit_resp$scoring_bias
+```
+
+`fit_aidif_responses()` uses `metric = "linked"` by default. Each group's
+trait is standardised in both calibrations, so an AI engine that flattens or
+steepens slopes shifts every item's raw DASB whenever the groups differ in
+mean trait. In a small simulation (AI slopes 0.8 times human, impact 0.5 SD,
+no true DASB), raw DASB rejected at about 16% for a nominal 5%; the linked
+metric held 5%.
+
+Thirty replicates keep this vignette fast; use 200 or more in practice. With
+`se = "bootstrap"` the DASB standard errors come from the same replicates,
+and under `metric = "linked"` they include the variability of the estimated
+offset. `cores` runs the replicates in parallel on any platform.
 
 ## 6. Fitting
 
@@ -140,6 +175,14 @@ print(mod)
 ```
 
 ## 7. Conventional DIF in each condition
+
+The within-condition step is the robust scaling estimator of Halpin (2024),
+also implemented in the robustDIF package. `compare_robustdif()` runs both
+on the same estimates; they agree to machine precision.
+
+```{r robustdif, eval = requireNamespace("robustDIF", quietly = TRUE)}
+compare_robustdif(eg$human)
+```
 
 ```{r dif}
 round(mod$dif_human, 4)
@@ -273,8 +316,8 @@ responses and refit IRT models. It directly generates item-parameter
 estimates and their asymptotic covariance matrices, consistent with a 2PL
 fitted to `n_obs` observations per group. It is intended for package
 demonstration and method benchmarking, not as a substitute for a full
-response-level simulation study. For the latter, use the mirt workflow in
-the previous section.
+response-level simulation study. For the latter, use
+`simulate_aidif_responses()` with `fit_aidif_responses()` (Section 5a).
 
 ```{r sim}
 dat <- simulate_aidif_data(n_items = 8, n_obs = 600,
@@ -286,16 +329,24 @@ print(sim_mod)
 
 ## 15. Limitations
 
-- aiDIF works from calibrated item parameters. It cannot detect problems
-  introduced during calibration itself.
+- The parameter-level functions work from calibrated item parameters and
+  cannot detect problems introduced during calibration itself.
+  `fit_aidif_responses()` calibrates with a standard two-group model; check
+  its fit before interpreting DASB.
 - The linked metric assumes a majority of items are free of
   scoring-condition-by-group effects. If most items are affected, the
   estimated offset absorbs the signal and DASB estimates shrink toward zero.
+- If the AI engine changes item slopes and the groups differ in mean trait,
+  raw DASB is shifted on every item in proportion to the item's slope. The
+  linked metric removes this when the shift is roughly common across items;
+  with very heterogeneous slopes some residual bias can remain.
 - Variance under `metric = "linked"` is a first-order approximation that
   accounts for each item's leverage on the estimated offset but treats the
   bi-square weights as fixed.
 - `design = "paired"` uses only the diagonal of the supplied cross-condition
-  covariance.
+  covariance. The bootstrap estimate from `paired_cross_cov()` needs every
+  score category to be observed in every group and condition; collapse
+  sparse categories first.
 - Only unidimensional models with a single slope per item are supported.
 - The AI-effect classification is descriptive, not inferential.
 

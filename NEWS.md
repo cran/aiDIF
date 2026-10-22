@@ -1,3 +1,56 @@
+# aiDIF 0.3.0
+
+## New features
+
+* `fit_aidif_responses()` runs the whole analysis from raw item scores:
+  it calibrates both scoring conditions in 'mirt' (item parameters free in
+  both groups), converts the fits with `as_aidif()`, estimates the
+  cross-condition covariance for paired designs, and calls `fit_aidif()`.
+  Dichotomous (2PL) and polytomous (graded) items are supported.
+
+* `paired_cross_cov()` estimates the cross-condition covariance that
+  `design = "paired"` requires, by resampling examinees within group and
+  refitting both calibrations on each resample. In 0.2.0 the paired design
+  accepted this matrix but offered no way to obtain it, so it was usable
+  only by analysts who could derive it themselves. The default estimator
+  rescales the bootstrap correlation by the model-based standard errors,
+  which guarantees a non-negative paired variance. Bootstrap replicates can
+  run in parallel on all platforms via `cores`.
+
+* `fit_aidif_responses()` defaults to `metric = "linked"`. When the AI
+  engine changes item slopes and the groups differ in mean trait, raw DASB
+  is shifted on every item; in simulation (AI slopes 0.8 times human,
+  impact 0.5 SD, no true DASB) the raw test rejected about 16% of the time
+  at a nominal 5%, while the linked metric held 5%. `fit_aidif()` keeps
+  its 0.2.0 default (`"common"`) for backward compatibility.
+
+* `fit_aidif_responses(se = "bootstrap")` reports bootstrap standard errors
+  for DASB. Under `metric = "linked"` the item-common offset is
+  re-estimated in each replicate, so these standard errors include the
+  variability of the bi-square weights that the analytic linked-metric
+  variance ignores.
+
+* `simulate_aidif_responses()` generates paired human and AI item scores
+  from a logistic graded response model with known DIF, DASB, AI drift,
+  AI slope change, and human-AI agreement (Gaussian copula). Unlike
+  `simulate_aidif_data()`, which draws parameter estimates directly, it
+  produces response data that go through real calibration, so it supports
+  Type I error, power, and coverage studies of the full workflow.
+
+* `compare_robustdif()` runs aiDIF's robust scaling engine and
+  'robustDIF' on the same estimates for each scaling convention and reports
+  the difference. The two agree to machine precision.
+
+## Bug fixes
+
+* `print()` for DASB tables dropped the item labels and printed row
+  numbers instead. Fixed.
+
+## Other changes
+
+* 'robustDIF' added to Suggests; 'parallel' added to Imports.
+* Package URL moved to <https://github.com/subirhait/aiDIF>.
+
 # aiDIF 0.2.0
 
 ## Breaking changes

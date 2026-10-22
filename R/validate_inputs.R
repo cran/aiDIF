@@ -1,5 +1,5 @@
 # =======================================================================
-# aiDIF 0.2.0 -- validate_inputs.R
+# aiDIF -- validate_inputs.R
 #
 # 0.1.0 validated list structure and group/item counts but never checked
 # that the `est` data frames actually contained the a1/d1 columns that
@@ -65,7 +65,7 @@ check_aidif_mle <- function(mle, label = "mle") {
                    label, g, paste(names(df), collapse = ", ")), call. = FALSE)
     }
     if (length(a_cols) > 1L) {
-      stop(sprintf(paste0("`%s$est$%s` has %d slope columns (%s). aiDIF 0.2.0 ",
+      stop(sprintf(paste0("`%s$est$%s` has %d slope columns (%s). aiDIF ",
                           "supports unidimensional models only."),
                    label, g, length(a_cols), paste(a_cols, collapse = ", ")),
            call. = FALSE)

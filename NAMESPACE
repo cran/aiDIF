@@ -4,29 +4,41 @@ S3method(as_aidif,MultipleGroupClass)
 S3method(as_aidif,default)
 S3method(plot,aidif)
 S3method(print,aidif)
+S3method(print,aidif_cross_cov)
+S3method(print,aidif_responses)
 S3method(print,dasb)
 S3method(print,summary.aidif)
 S3method(summary,aidif)
 export(ai_effect_summary)
 export(anchor_weights)
 export(as_aidif)
+export(compare_robustdif)
 export(estimate_robust_scale)
 export(fit_aidif)
+export(fit_aidif_responses)
 export(make_aidif_eg)
+export(paired_cross_cov)
 export(read_ai_scored)
 export(scoring_bias_test)
 export(simulate_aidif_data)
-importFrom(Matrix,bdiag)
-importFrom(Matrix,diag)
-importFrom(Matrix,t)
-importFrom(graphics,abline)
-importFrom(graphics,axis)
-importFrom(graphics,barplot)
-importFrom(graphics,legend)
-importFrom(graphics,par)
-importFrom(graphics,points)
-importFrom(graphics,segments)
-importFrom(stats,median)
-importFrom(stats,pnorm)
-importFrom(stats,qnorm)
-importFrom(stats,var)
+export(simulate_aidif_responses)
+importFrom(Matrix,
+  bdiag,
+  diag,
+  t
+)
+importFrom(graphics,
+  abline,
+  axis,
+  barplot,
+  legend,
+  par,
+  points,
+  segments
+)
+importFrom(stats,
+  median,
+  pnorm,
+  qnorm,
+  var
+)

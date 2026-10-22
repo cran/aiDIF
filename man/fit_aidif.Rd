@@ -69,6 +69,7 @@ mod2 <- fit_aidif(dat$human, dat$ai, metric = "linked", adjust = "BH")
 
 }
 \seealso{
-\code{\link{estimate_robust_scale}},
+\code{\link{fit_aidif_responses}} to start from raw item
+  scores; \code{\link{estimate_robust_scale}},
   \code{\link{scoring_bias_test}}, \code{\link{as_aidif}}
 }

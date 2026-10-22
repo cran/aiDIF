@@ -28,8 +28,10 @@ item and group structure.}
 \code{group.2}, each a matrix of cross-condition covariances
 \eqn{\mathrm{Cov}(\hat\theta^H, \hat\theta^A)} for that group, with the
 same dimension and parameter ordering as the entries of
-\code{human_mle$var.cov}. Only the diagonal is used in this release.
-Ignored when \code{design = "independent"}.}
+\code{human_mle$var.cov}. Only the diagonal is used. Estimate it from
+raw item scores with \code{\link{paired_cross_cov}}, or let
+\code{\link{fit_aidif_responses}} do so. Ignored when
+\code{design = "independent"}.}
 
 \item{metric}{Either \code{"common"} (default) or \code{"linked"}.
 See Identification.}

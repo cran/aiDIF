@@ -121,7 +121,7 @@ as_aidif.MultipleGroupClass <- function(object, groups = NULL, ...) {
            "slice the covariance matrix, since a wrong slice would give ",
            "incorrect standard errors without any visible error. Please run ",
            "aiDIF:::aidif_mirt_report() on this fit and report it at ",
-           "https://github.com/causalfragility-lab/aiDIF/issues .",
+           "https://github.com/subirhait/aiDIF/issues .",
            call. = FALSE)
     }
   }
@@ -185,7 +185,7 @@ as_aidif.MultipleGroupClass <- function(object, groups = NULL, ...) {
     if (length(a_nm) != 1L) {
       stop("Expected exactly one slope parameter per item; found: ",
            paste(a_nm, collapse = ", "),
-           ". aiDIF 0.2.0 supports unidimensional models only.", call. = FALSE)
+           ". aiDIF supports unidimensional models only.", call. = FALSE)
     }
     if (!length(d_nm)) {
       stop("No intercept parameters found for group ", sQuote(grp),
@@ -296,4 +296,56 @@ aidif_mirt_report <- function(object) {
     print(utils::head(colnames(vc), 10))
   }
   invisible(NULL)
+}
+
+
+# -----------------------------------------------------------------------
+#' Cross-check the robust scaling engine against robustDIF
+#'
+#' aiDIF ships its own implementation of the robust scaling estimator of
+#' Halpin (2024), which is also implemented in the \pkg{robustDIF}
+#' package. This function runs both on the same item parameter estimates
+#' and reports the robust location estimate from each, for every scaling
+#' convention. Agreement to numerical tolerance confirms that the
+#' within-condition DIF step of aiDIF reproduces the reference
+#' implementation; aiDIF's contribution is the cross-condition (human vs.
+#' AI) layer built on top of it.
+#'
+#' @param mle A validated mle list, for example from \code{\link{as_aidif}}.
+#' @param alpha Significance level, passed to both packages. Default
+#'   \code{0.05}.
+#'
+#' @return A data frame with one row per scaling convention
+#'   (\code{"pooled"}, \code{"ref"}, \code{"focal"}; robustDIF's
+#'   \code{d_fun3}, \code{d_fun1}, \code{d_fun2}) and columns
+#'   \code{aiDIF}, \code{robustDIF}, and \code{abs_diff}.
+#'
+#' @examples
+#' if (requireNamespace("robustDIF", quietly = TRUE)) {
+#'   eg <- make_aidif_eg()
+#'   compare_robustdif(eg$human)
+#' }
+#'
+#' @references
+#' Halpin, P. F. (2024). Differential item functioning via robust scaling.
+#' \emph{Psychometrika}, 89, 796--821. \doi{10.1007/s11336-024-09957-6}
+#'
+#' @export
+compare_robustdif <- function(mle, alpha = 0.05) {
+  if (!requireNamespace("robustDIF", quietly = TRUE)) {
+    stop("Package 'robustDIF' is required for this comparison. ",
+         "Install it with install.packages(\"robustDIF\").", call. = FALSE)
+  }
+  check_aidif_mle(mle)
+  conv <- c(pooled = "d_fun3", ref = "d_fun1", focal = "d_fun2")
+  ours <- vapply(names(conv), function(s)
+    estimate_robust_scale(mle, alpha = alpha, scale_by = s)$est, numeric(1))
+  theirs <- vapply(conv, function(f)
+    as.numeric(robustDIF::rdif(mle, fun = f, alpha = alpha)$est), numeric(1))
+  data.frame(scale_by  = names(conv),
+             robustDIF_fun = unname(conv),
+             aiDIF     = unname(ours),
+             robustDIF = unname(theirs),
+             abs_diff  = abs(unname(ours) - unname(theirs)),
+             stringsAsFactors = FALSE)
 }

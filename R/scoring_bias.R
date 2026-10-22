@@ -79,8 +79,10 @@
 #'   \code{group.2}, each a matrix of cross-condition covariances
 #'   \eqn{\mathrm{Cov}(\hat\theta^H, \hat\theta^A)} for that group, with the
 #'   same dimension and parameter ordering as the entries of
-#'   \code{human_mle$var.cov}. Only the diagonal is used in this release.
-#'   Ignored when \code{design = "independent"}.
+#'   \code{human_mle$var.cov}. Only the diagonal is used. Estimate it from
+#'   raw item scores with \code{\link{paired_cross_cov}}, or let
+#'   \code{\link{fit_aidif_responses}} do so. Ignored when
+#'   \code{design = "independent"}.
 #' @param metric Either \code{"common"} (default) or \code{"linked"}.
 #'   See Identification.
 #' @param adjust Multiplicity adjustment applied across items within this
@@ -343,13 +345,19 @@ print.dasb <- function(x, digits = 4, ...) {
     cat(sprintf("  Estimated item-common metric offset: %.*f\n",
                 digits, offset))
   }
+  if (identical(attr(x, "se_type"), "bootstrap")) {
+    cat(sprintf("  Standard errors: bootstrap (%d replicates)\n",
+                attr(x, "n_boot")))
+  }
   if (identical(design, "independent")) {
     cat("  Note: independence variance. Conservative if the same responses\n")
     cat("        were scored under both conditions.\n")
   }
   cat("\n")
 
-  df <- as.data.frame(unclass(x))
+  # unclass() alone drops row names (the item labels), so copy explicitly.
+  df <- data.frame(unclass(x), row.names = attr(x, "row.names"),
+                   check.names = FALSE)
   num <- vapply(df, is.numeric, logical(1))
   df[num] <- lapply(df[num], round, digits = digits)
   print.data.frame(df, ...)

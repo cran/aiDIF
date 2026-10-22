@@ -15,14 +15,27 @@ fit_linked <- fit_aidif(eg$human, eg$ai, metric = "linked")
 attr(fit_linked$scoring_bias, "offset")
 
 ## ----paired, eval = FALSE-----------------------------------------------------
-# # With cross-condition covariance available:
 # fit_paired <- fit_aidif(eg$human, eg$ai,
 #                         design    = "paired",
 #                         cross_cov = my_cross_cov)
 
+## ----responses, eval = requireNamespace("mirt", quietly = TRUE)---------------
+sim <- simulate_aidif_responses(n_per_group = 400, n_items = 6, n_cat = 3,
+                                dasb_items = 3, dasb_mag = 0.6, seed = 21)
+sim
+
+fit_resp <- fit_aidif_responses(sim$human, sim$ai, sim$group,
+                                groups = c("reference", "focal"),
+                                n_boot = 30, seed = 1)
+fit_resp$cross_cov
+fit_resp$scoring_bias
+
 ## ----fit----------------------------------------------------------------------
 mod <- fit_aidif(eg$human, eg$ai, metric = "linked", adjust = "BH")
 print(mod)
+
+## ----robustdif, eval = requireNamespace("robustDIF", quietly = TRUE)----------
+compare_robustdif(eg$human)
 
 ## ----dif----------------------------------------------------------------------
 round(mod$dif_human, 4)

@@ -25,7 +25,7 @@ of the package.
 install.packages("aiDIF")
 
 # development version
-# remotes::install_github("causalfragility-lab/aiDIF")
+# remotes::install_github("subirhait/aiDIF")
 ```
 
 ## Quick start
@@ -44,6 +44,36 @@ plot(mod, type = "dasb")
 plot(mod, type = "weights")
 plot(mod, type = "rho")
 ```
+
+## From raw item scores (paired design)
+
+When the same responses are scored by humans and by an AI engine, pass the
+two score matrices (same rows, same items) and the group vector:
+
+```r
+fit <- fit_aidif_responses(human_scores, ai_scores, group,
+                           groups = c("reference", "focal"),
+                           n_boot = 200,
+                           se = "bootstrap", cores = 4)
+fit$scoring_bias
+```
+
+This calibrates both conditions in mirt (2PL or graded), estimates the
+cross-condition covariance by a within-group bootstrap, and runs the DASB
+test with the paired variance. It defaults to `metric = "linked"`, which
+guards against an AI engine that changes item slopes when the groups
+differ in mean trait. `simulate_aidif_responses()` generates
+paired scores with known DIF and DASB for method studies.
+
+## Relation to robustDIF
+
+The within-condition robust DIF step implements Halpin's (2024) robust
+scaling estimator, which is also available in
+[robustDIF](https://CRAN.R-project.org/package=robustDIF).
+`compare_robustdif()` shows the two implementations agree to machine
+precision. aiDIF adds the cross-condition layer: the DASB contrast, its
+identification under separate calibrations, paired-design inference, and
+the response-level workflow.
 
 ## After calibration with mirt
 
